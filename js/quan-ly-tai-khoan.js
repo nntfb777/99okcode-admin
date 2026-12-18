@@ -233,6 +233,18 @@ function escapeHtml(value) {
 
 async function loadIPWhitelist() {
   const tbody = document.getElementById("ipWhitelistTableBody");
+  const token = localStorage.getItem("admin_token");
+
+  if (!tbody) {
+    console.error("Thiếu phần tử ipWhitelistTableBody");
+    return;
+  }
+
+  if (!token) {
+    tbody.innerHTML =
+      '<tr><td colspan="4" class="text-center py-6 text-red-400">Phiên đăng nhập đã hết hạn</td></tr>';
+    return;
+  }
 
   try {
     const response = await fetch(`${API_URL}/api/admin/ip-whitelist`, {
@@ -244,11 +256,11 @@ async function loadIPWhitelist() {
 
     const result = await response.json();
 
-    if (!result.success) {
-      throw new Error(result.message);
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || "Không thể tải danh sách IP");
     }
 
-    if (!result.data.length) {
+    if (!result.data?.length) {
       tbody.innerHTML =
         '<tr><td colspan="4" class="px-6 py-6 text-center text-gray-400 italic">Chưa có IP được phép</td></tr>';
       return;
@@ -257,31 +269,33 @@ async function loadIPWhitelist() {
     tbody.innerHTML = result.data
       .map(
         (ip) => `
-      <tr class="hover:bg-gray-50">
-        <td class="px-6 py-4 font-mono text-xs">${escapeHtml(ip.ip_address)}</td>
-        <td class="px-6 py-4">${escapeHtml(ip.description || "")}</td>
-        <td class="px-6 py-4 text-center">
-          <button onclick="toggleIPWhitelist(${ip.id}, ${ip.enabled ? 0 : 1})"
-            class="px-3 py-1 rounded text-xs font-bold ${
-              ip.enabled
-                ? "bg-green-100 text-green-700"
-                : "bg-red-100 text-red-700"
-            }">
-            ${ip.enabled ? "ĐANG BẬT" : "ĐANG TẮT"}
-          </button>
-        </td>
-        <td class="px-6 py-4 text-right">
-          <button onclick="deleteIPWhitelist(${ip.id})"
-            class="text-red-500 hover:text-red-700">
-            <i class="fa-solid fa-trash-can"></i>
-          </button>
-        </td>
-      </tr>
-    `,
+          <tr class="hover:bg-gray-50">
+            <td class="px-6 py-4 font-mono text-xs">${escapeHtml(ip.ip_address)}</td>
+            <td class="px-6 py-4">${escapeHtml(ip.description || "")}</td>
+            <td class="px-6 py-4 text-center">
+              <button
+                onclick="toggleIPWhitelist(${ip.id}, ${ip.enabled ? 0 : 1})"
+                class="px-3 py-1 rounded text-xs font-bold ${
+                  ip.enabled
+                    ? "bg-green-100 text-green-700"
+                    : "bg-red-100 text-red-700"
+                }">
+                ${ip.enabled ? "ĐANG BẬT" : "ĐANG TẮT"}
+              </button>
+            </td>
+            <td class="px-6 py-4 text-right">
+              <button
+                onclick="deleteIPWhitelist(${ip.id})"
+                class="text-red-500 hover:text-red-700">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </td>
+          </tr>
+        `,
       )
       .join("");
   } catch (error) {
-    console.error(error);
+    console.error("Lỗi load IP whitelist:", error);
     tbody.innerHTML =
       '<tr><td colspan="4" class="px-6 py-6 text-center text-red-400">Không thể tải danh sách IP</td></tr>';
   }
@@ -293,8 +307,9 @@ const ipWhitelistForm = document.getElementById("ipWhitelistForm");
 
 if (ipWhitelistForm) {
   ipWhitelistForm.addEventListener("submit", async (event) => {
-    event.preventEvent();
+    event.preventDefault();
 
+    const token = localStorage.getItem("admin_token");
     const ipAddress = document.getElementById("ipAddress").value.trim();
     const description = document.getElementById("ipDescription").value.trim();
 
@@ -315,8 +330,8 @@ if (ipWhitelistForm) {
 
     const result = await response.json();
 
-    if (!result.success) {
-      alert(result.message);
+    if (!response.ok || !result.success) {
+      alert(result.message || "Không thể thêm IP");
       return;
     }
 
@@ -326,41 +341,55 @@ if (ipWhitelistForm) {
 }
 
 window.toggleIPWhitelist = async (id, enabled) => {
-  const response = await fetch(`${API_URL}/api/admin/ip-whitelist/${id}`, {
-    method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-      "X-Site-ID": "99ok",
-    },
-    body: JSON.stringify({ enabled }),
-  });
+  const token = localStorage.getItem("admin_token");
 
-  const result = await response.json();
+  try {
+    const response = await fetch(`${API_URL}/api/admin/ip-whitelist/${id}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+        "X-Site-ID": "99ok",
+      },
+      body: JSON.stringify({ enabled }),
+    });
 
-  if (result.success) {
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      alert(result.message || "Không thể cập nhật IP");
+      return;
+    }
+
     await loadIPWhitelist();
-  } else {
-    alert(result.message);
+  } catch (error) {
+    alert("Không thể kết nối máy chủ");
   }
 };
 
 window.deleteIPWhitelist = async (id) => {
   if (!confirm("Xóa IP này khỏi danh sách được phép?")) return;
 
-  const response = await fetch(`${API_URL}/api/admin/ip-whitelist/${id}`, {
-    method: "DELETE",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "X-Site-ID": "99ok",
-    },
-  });
+  const token = localStorage.getItem("admin_token");
 
-  const result = await response.json();
+  try {
+    const response = await fetch(`${API_URL}/api/admin/ip-whitelist/${id}`, {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "X-Site-ID": "99ok",
+      },
+    });
 
-  if (result.success) {
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      alert(result.message || "Không thể xóa IP");
+      return;
+    }
+
     await loadIPWhitelist();
-  } else {
-    alert(result.message);
+  } catch (error) {
+    alert("Không thể kết nối máy chủ");
   }
 };
