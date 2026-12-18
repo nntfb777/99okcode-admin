@@ -16,10 +16,11 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   if (currentRole === "superadmin") {
-    const whitelistSection = document.getElementById("whitelistSection");
-    if (whitelistSection) {
-      whitelistSection.style.display = "block";
-      loadWhitelist();
+    const ipSection = document.getElementById("ipWhitelistSection");
+
+    if (ipSection) {
+      ipSection.style.display = "block";
+      loadIPWhitelist();
     }
 
     const logsSection = document.getElementById("adminLogsSection");
@@ -162,29 +163,64 @@ window.deleteAdmin = async (userToDelete) => {
 
 window.resetAdminPassword = async (targetUser) => {
   const newPass = prompt(`Nhập mật khẩu MỚI cho [${targetUser}]:`);
-  if (!newPass || newPass.length < 6) {
-    return alert("Mật khẩu không hợp lệ!");
-  }
+  if (!newPass || newPass.length < 6) return alert("Mật khẩu không hợp lệ!");
 
-  const response = await fetch(`${API_URL}/api/admin/accounts/reset-password`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-      "X-Site-ID": Auth.getActiveSite(),
-    },
-    body: JSON.stringify({ targetUser, newPass }),
-  });
-
-  const result = await response.json();
-
-  if (result.success) {
-    alert("Reset thành công!");
-  } else {
-    alert(result.message || "Lỗi khi reset mật khẩu!");
+  try {
+    const response = await fetch(
+      `${API_URL}/api/admin/accounts/reset-password`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ targetUser, newPass }),
+      },
+    );
+    if ((await response.json()).success) alert("Reset thành công!");
+  } catch (error) {
+    alert("Lỗi khi reset mật khẩu!");
   }
 };
-// ...existing code...
+async function loadAdminLogs() {
+  const tableBody = document.getElementById("adminLogsTableBody");
+  if (!tableBody) return;
+  const token = localStorage.getItem("admin_token");
+
+  try {
+    const res = await fetch(`${API_URL}/api/admin/admin-logs`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "X-Site-ID": Auth.getActiveSite(),
+      },
+    });
+    const result = await res.json();
+
+    if (result.success && result.logs) {
+      if (result.logs.length === 0) {
+        tableBody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-gray-400 italic">Chưa có lịch sử thao tác nào</td></tr>`;
+        return;
+      }
+
+      tableBody.innerHTML = result.logs
+        .map(
+          (log) => `
+                <tr class="hover:bg-gray-50 transition-colors">
+                    <td class="px-6 py-4 font-bold text-indigo-600">${log.username}</td>
+                    <td class="px-6 py-4 font-semibold text-gray-800">${log.action}</td>
+                    <td class="px-6 py-4 text-gray-600 font-mono text-xs">${log.details || "---"}</td>
+                    <td class="px-6 py-4 text-gray-500 font-mono text-xs">${log.ip || "Unknown"}</td>
+                    <td class="px-6 py-4 text-right text-gray-400 text-xs italic">${log.created_at}</td>
+                </tr>
+            `,
+        )
+        .join("");
+    }
+  } catch (err) {
+    console.error("Lỗi tải nhật ký:", err);
+    tableBody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-red-400 italic">Không thể kết nối tải dữ liệu log</td></tr>`;
+  }
+}
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -195,174 +231,136 @@ function escapeHtml(value) {
     .replaceAll("'", "&#039;");
 }
 
-async function loadWhitelist() {
-  const tbody = document.getElementById("whitelistTableBody");
+async function loadIPWhitelist() {
+  const tbody = document.getElementById("ipWhitelistTableBody");
 
   try {
-    const response = await fetch(`${API_URL}/api/admin/whitelist`, {
+    const response = await fetch(`${API_URL}/api/admin/ip-whitelist`, {
       headers: {
         Authorization: `Bearer ${token}`,
-        "X-Site-ID": Auth.getActiveSite(),
+        "X-Site-ID": "99ok",
       },
     });
 
     const result = await response.json();
 
     if (!result.success) {
-      alert(result.message || "Không thể tải whitelist");
+      throw new Error(result.message);
+    }
+
+    if (!result.data.length) {
+      tbody.innerHTML =
+        '<tr><td colspan="4" class="px-6 py-6 text-center text-gray-400 italic">Chưa có IP được phép</td></tr>';
       return;
     }
 
-    const rules = result.data || [];
-
-    if (!rules.length) {
-      tbody.innerHTML = `
-                <tr>
-                    <td colspan="5" class="px-6 py-6 text-center text-gray-400 italic">
-                        Chưa có rule whitelist
-                    </td>
-                </tr>
-            `;
-      return;
-    }
-
-    tbody.innerHTML = rules
+    tbody.innerHTML = result.data
       .map(
-        (rule) => `
-            <tr class="hover:bg-gray-50">
-                <td class="px-6 py-4">
-                    <span class="px-2 py-1 rounded bg-indigo-100 text-indigo-700 text-xs font-bold">
-                        ${escapeHtml(rule.method)}
-                    </span>
-                </td>
-                <td class="px-6 py-4 font-mono text-xs text-slate-700">
-                    ${escapeHtml(rule.route_pattern)}
-                </td>
-                <td class="px-6 py-4 text-gray-600">
-                    ${escapeHtml(rule.description || "")}
-                </td>
-                <td class="px-6 py-4 text-center">
-                    <button
-                        onclick="toggleWhitelist(${rule.id}, ${rule.enabled ? 0 : 1})"
-                        class="px-3 py-1 rounded text-xs font-bold ${
-                          rule.enabled
-                            ? "bg-green-100 text-green-700"
-                            : "bg-red-100 text-red-700"
-                        }">
-                        ${rule.enabled ? "ĐANG BẬT" : "ĐANG TẮT"}
-                    </button>
-                </td>
-                <td class="px-6 py-4 text-right">
-                    <button
-                        onclick="deleteWhitelist(${rule.id})"
-                        class="text-red-500 hover:text-red-700">
-                        <i class="fa-solid fa-trash-can"></i>
-                    </button>
-                </td>
-            </tr>
-        `,
+        (ip) => `
+      <tr class="hover:bg-gray-50">
+        <td class="px-6 py-4 font-mono text-xs">${escapeHtml(ip.ip_address)}</td>
+        <td class="px-6 py-4">${escapeHtml(ip.description || "")}</td>
+        <td class="px-6 py-4 text-center">
+          <button onclick="toggleIPWhitelist(${ip.id}, ${ip.enabled ? 0 : 1})"
+            class="px-3 py-1 rounded text-xs font-bold ${
+              ip.enabled
+                ? "bg-green-100 text-green-700"
+                : "bg-red-100 text-red-700"
+            }">
+            ${ip.enabled ? "ĐANG BẬT" : "ĐANG TẮT"}
+          </button>
+        </td>
+        <td class="px-6 py-4 text-right">
+          <button onclick="deleteIPWhitelist(${ip.id})"
+            class="text-red-500 hover:text-red-700">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </td>
+      </tr>
+    `,
       )
       .join("");
-
-    window.loadWhitelist = loadWhitelist;
   } catch (error) {
-    tbody.innerHTML = `
-            <tr>
-                <td colspan="5" class="px-6 py-6 text-center text-red-400">
-                    Không thể kết nối máy chủ
-                </td>
-            </tr>
-        `;
+    console.error(error);
+    tbody.innerHTML =
+      '<tr><td colspan="4" class="px-6 py-6 text-center text-red-400">Không thể tải danh sách IP</td></tr>';
   }
 }
 
-const whitelistForm = document.getElementById("whitelistForm");
+window.loadIPWhitelist = loadIPWhitelist;
 
-if (whitelistForm) {
-  whitelistForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
+const ipWhitelistForm = document.getElementById("ipWhitelistForm");
 
-    const payload = {
-      method: document.getElementById("whitelistMethod").value,
-      routePattern: document.getElementById("whitelistRoute").value.trim(),
-      description: document.getElementById("whitelistDescription").value.trim(),
-    };
+if (ipWhitelistForm) {
+  ipWhitelistForm.addEventListener("submit", async (event) => {
+    event.preventEvent();
 
-    if (!/^\/api\/admin\/[A-Za-z0-9_/:?-]+$/.test(payload.routePattern)) {
-      alert("Route không hợp lệ. Ví dụ: /api/admin/users/:id");
+    const ipAddress = document.getElementById("ipAddress").value.trim();
+    const description = document.getElementById("ipDescription").value.trim();
+
+    if (!ipAddress) {
+      alert("Vui lòng nhập địa chỉ IP");
       return;
     }
 
-    try {
-      const response = await fetch(`${API_URL}/api/admin/whitelist`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-          "X-Site-ID": Auth.getActiveSite(),
-        },
-        body: JSON.stringify(payload),
-      });
-
-      const result = await response.json();
-
-      if (!result.success) {
-        alert(result.message || "Không thể thêm whitelist");
-        return;
-      }
-
-      whitelistForm.reset();
-      await loadWhitelist();
-    } catch (error) {
-      alert("Không thể kết nối máy chủ");
-    }
-  });
-}
-
-window.toggleWhitelist = async (id, enabled) => {
-  try {
-    const response = await fetch(`${API_URL}/api/admin/whitelist/${id}`, {
-      method: "PATCH",
+    const response = await fetch(`${API_URL}/api/admin/ip-whitelist`, {
+      method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
-        "X-Site-ID": Auth.getActiveSite(),
+        "X-Site-ID": "99ok",
       },
-      body: JSON.stringify({ enabled }),
+      body: JSON.stringify({ ipAddress, description }),
     });
 
     const result = await response.json();
 
-    if (result.success) {
-      await loadWhitelist();
-    } else {
+    if (!result.success) {
       alert(result.message);
+      return;
     }
-  } catch (error) {
-    alert("Không thể cập nhật whitelist");
+
+    ipWhitelistForm.reset();
+    await loadIPWhitelist();
+  });
+}
+
+window.toggleIPWhitelist = async (id, enabled) => {
+  const response = await fetch(`${API_URL}/api/admin/ip-whitelist/${id}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+      "X-Site-ID": "99ok",
+    },
+    body: JSON.stringify({ enabled }),
+  });
+
+  const result = await response.json();
+
+  if (result.success) {
+    await loadIPWhitelist();
+  } else {
+    alert(result.message);
   }
 };
 
-window.deleteWhitelist = async (id) => {
-  if (!confirm("Xóa rule whitelist này?")) return;
+window.deleteIPWhitelist = async (id) => {
+  if (!confirm("Xóa IP này khỏi danh sách được phép?")) return;
 
-  try {
-    const response = await fetch(`${API_URL}/api/admin/whitelist/${id}`, {
-      method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "X-Site-ID": Auth.getActiveSite(),
-      },
-    });
+  const response = await fetch(`${API_URL}/api/admin/ip-whitelist/${id}`, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "X-Site-ID": "99ok",
+    },
+  });
 
-    const result = await response.json();
+  const result = await response.json();
 
-    if (result.success) {
-      await loadWhitelist();
-    } else {
-      alert(result.message);
-    }
-  } catch (error) {
-    alert("Không thể xóa whitelist");
+  if (result.success) {
+    await loadIPWhitelist();
+  } else {
+    alert(result.message);
   }
 };

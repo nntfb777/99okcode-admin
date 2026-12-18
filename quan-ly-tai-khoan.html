@@ -177,7 +177,7 @@
         </div>
         <div
           class="lg:col-span-3 mt-8"
-          id="whitelistSection"
+          id="ipWhitelistSection"
           style="display: none"
         >
           <div
@@ -189,11 +189,13 @@
               <h3
                 class="font-bold text-gray-800 uppercase text-sm tracking-wider"
               >
-                <i class="fa-solid fa-shield-halved text-indigo-600 mr-2"></i>
-                Quản lý Admin Whitelist
+                <i class="fa-solid fa-network-wired text-indigo-600 mr-2"></i>
+                Quản lý IP Admin
               </h3>
+
               <button
-                onclick="loadWhitelist()"
+                type="button"
+                onclick="loadIPWhitelist()"
                 class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold"
               >
                 <i class="fa-solid fa-rotate mr-1"></i> Làm mới
@@ -201,32 +203,29 @@
             </div>
 
             <form
-              id="whitelistForm"
-              class="p-6 grid grid-cols-1 md:grid-cols-4 gap-4 border-b"
+              id="ipWhitelistForm"
+              class="p-6 grid grid-cols-1 md:grid-cols-3 gap-4 border-b"
             >
               <div>
                 <label class="block text-xs font-bold text-gray-600 mb-1"
-                  >HTTP Method</label
-                >
-                <select
-                  id="whitelistMethod"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                >
-                  <option>GET</option>
-                  <option>POST</option>
-                  <option>PUT</option>
-                  <option>DELETE</option>
-                </select>
-              </div>
-
-              <div class="md:col-span-2">
-                <label class="block text-xs font-bold text-gray-600 mb-1"
-                  >Route Pattern</label
+                  >Địa chỉ IP</label
                 >
                 <input
-                  id="whitelistRoute"
+                  id="ipAddress"
                   type="text"
-                  placeholder="/api/admin/users/:id"
+                  placeholder="203.0.113.10 hoặc IPv6"
+                  class="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-gray-600 mb-1"
+                  >Mô tả</label
+                >
+                <input
+                  id="ipDescription"
+                  type="text"
+                  placeholder="IP văn phòng"
                   class="w-full px-3 py-2 border border-gray-300 rounded-lg"
                 />
               </div>
@@ -236,20 +235,8 @@
                   type="submit"
                   class="w-full bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-bold"
                 >
-                  THÊM WHITELIST
+                  THÊM IP
                 </button>
-              </div>
-
-              <div class="md:col-span-4">
-                <label class="block text-xs font-bold text-gray-600 mb-1"
-                  >Mô tả</label
-                >
-                <input
-                  id="whitelistDescription"
-                  type="text"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                  placeholder="Mô tả quyền hoặc lệnh admin"
-                />
               </div>
             </form>
 
@@ -257,21 +244,21 @@
               <table class="w-full text-left">
                 <thead class="text-xs uppercase text-gray-500 border-b">
                   <tr>
-                    <th class="px-6 py-4">Method</th>
-                    <th class="px-6 py-4">Route</th>
+                    <th class="px-6 py-4">Địa chỉ IP</th>
                     <th class="px-6 py-4">Mô tả</th>
                     <th class="px-6 py-4 text-center">Trạng thái</th>
                     <th class="px-6 py-4 text-right">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody
-                  id="whitelistTableBody"
+                  id="ipWhitelistTableBody"
                   class="text-sm divide-y divide-gray-50"
                 ></tbody>
               </table>
             </div>
           </div>
         </div>
+
         <div
           class="lg:col-span-3 mt-8"
           id="adminLogsSection"
