@@ -1,138 +1,412 @@
-<!DOCTYPE html>
+<div class="lg:col-span-3 mt-8" id="whitelistSection" style="display: none">
+  <div
+    class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden"
+  >
+    <div
+      class="p-6 border-b border-gray-100 flex items-center justify-between bg-gray-50"
+    >
+      <h3 class="font-bold text-gray-800 uppercase text-sm tracking-wider">
+        <i class="fa-solid fa-shield-halved text-indigo-600 mr-2"></i>
+        Quản lý Admin Whitelist
+      </h3>
+      <button
+        onclick="loadWhitelist()"
+        class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold"
+      >
+        <i class="fa-solid fa-rotate mr-1"></i> Làm mới
+      </button>
+    </div>
+
+    <form
+      id="whitelistForm"
+      class="p-6 grid grid-cols-1 md:grid-cols-4 gap-4 border-b"
+    >
+      <div>
+        <label class="block text-xs font-bold text-gray-600 mb-1"
+          >HTTP Method</label
+        >
+        <select
+          id="whitelistMethod"
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg"
+        >
+          <option>GET</option>
+          <option>POST</option>
+          <option>PUT</option>
+          <option>DELETE</option>
+        </select>
+      </div>
+
+      <div class="md:col-span-2">
+        <label class="block text-xs font-bold text-gray-600 mb-1"
+          >Route Pattern</label
+        >
+        <input
+          id="whitelistRoute"
+          type="text"
+          placeholder="/api/admin/users/:id"
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg"
+        />
+      </div>
+
+      <div class="flex items-end">
+        <button
+          type="submit"
+          class="w-full bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-bold"
+        >
+          THÊM WHITELIST
+        </button>
+      </div>
+
+      <div class="md:col-span-4">
+        <label class="block text-xs font-bold text-gray-600 mb-1">Mô tả</label>
+        <input
+          id="whitelistDescription"
+          type="text"
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg"
+          placeholder="Mô tả quyền hoặc lệnh admin"
+        />
+      </div>
+    </form>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left">
+        <thead class="text-xs uppercase text-gray-500 border-b">
+          <tr>
+            <th class="px-6 py-4">Method</th>
+            <th class="px-6 py-4">Route</th>
+            <th class="px-6 py-4">Mô tả</th>
+            <th class="px-6 py-4 text-center">Trạng thái</th>
+            <th class="px-6 py-4 text-right">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody
+          id="whitelistTableBody"
+          class="text-sm divide-y divide-gray-50"
+        ></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+if (currentRole === 'superadmin') { const whitelistSection =
+document.getElementById('whitelistSection'); if (whitelistSection) {
+whitelistSection.style.display = 'block'; loadWhitelist(); } }// ...existing
+code... function escapeHtml(value) { return String(value ?? '') .replaceAll('&',
+'&amp;') .replaceAll('<', '&lt;') .replaceAll('>', '&gt;') .replaceAll('"',
+'&quot;') .replaceAll("'", '&#039;'); } async function loadWhitelist() { const
+tbody = document.getElementById('whitelistTableBody'); try { const response =
+await fetch(`${API_URL}/api/admin/whitelist`, { headers: { 'Authorization':
+`Bearer ${token}`, 'X-Site-ID': Auth.getActiveSite() } }); const result = await
+response.json(); if (!result.success) { alert(result.message || 'Không thể tải
+whitelist'); return; } const rules = result.data || []; if (!rules.length) {
+tbody.innerHTML = `
+<tr>
+  <td colspan="5" class="px-6 py-6 text-center text-gray-400 italic">
+    Chưa có rule whitelist
+  </td>
+</tr>
+`; return; } tbody.innerHTML = rules.map(rule => `
+<tr class="hover:bg-gray-50">
+  <td class="px-6 py-4">
+    <span
+      class="px-2 py-1 rounded bg-indigo-100 text-indigo-700 text-xs font-bold"
+    >
+      ${escapeHtml(rule.method)}
+    </span>
+  </td>
+  <td class="px-6 py-4 font-mono text-xs text-slate-700">
+    ${escapeHtml(rule.route_pattern)}
+  </td>
+  <td class="px-6 py-4 text-gray-600">${escapeHtml(rule.description || '')}</td>
+  <td class="px-6 py-4 text-center">
+    <button
+      onclick="toggleWhitelist(${rule.id}, ${rule.enabled ? 0 : 1})"
+      class="px-3 py-1 rounded text-xs font-bold ${rule.enabled ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}"
+    >
+      ${rule.enabled ? 'ĐANG BẬT' : 'ĐANG TẮT'}
+    </button>
+  </td>
+  <td class="px-6 py-4 text-right">
+    <button
+      onclick="deleteWhitelist(${rule.id})"
+      class="text-red-500 hover:text-red-700"
+    >
+      <i class="fa-solid fa-trash-can"></i>
+    </button>
+  </td>
+</tr>
+`).join(''); window.loadWhitelist = loadWhitelist; } catch (error) {
+tbody.innerHTML = `
+<tr>
+  <td colspan="5" class="px-6 py-6 text-center text-red-400">
+    Không thể kết nối máy chủ
+  </td>
+</tr>
+`; } } const whitelistForm = document.getElementById('whitelistForm'); if
+(whitelistForm) { whitelistForm.addEventListener('submit', async event => {
+event.preventDefault(); const payload = { method:
+document.getElementById('whitelistMethod').value, routePattern:
+document.getElementById('whitelistRoute').value.trim(), description:
+document.getElementById('whitelistDescription').value.trim() }; if
+(!/^\/api\/admin\/[A-Za-z0-9_/:?-]+$/.test(payload.routePattern)) { alert('Route
+không hợp lệ. Ví dụ: /api/admin/users/:id'); return; } try { const response =
+await fetch(`${API_URL}/api/admin/whitelist`, { method: 'POST', headers: {
+'Content-Type': 'application/json', 'Authorization': `Bearer ${token}`,
+'X-Site-ID': Auth.getActiveSite() }, body: JSON.stringify(payload) }); const
+result = await response.json(); if (!result.success) { alert(result.message ||
+'Không thể thêm whitelist'); return; } whitelistForm.reset(); await
+loadWhitelist(); } catch (error) { alert('Không thể kết nối máy chủ'); } }); }
+window.toggleWhitelist = async (id, enabled) => { try { const response = await
+fetch(`${API_URL}/api/admin/whitelist/${id}`, { method: 'PATCH', headers: {
+'Content-Type': 'application/json', 'Authorization': `Bearer ${token}`,
+'X-Site-ID': Auth.getActiveSite() }, body: JSON.stringify({ enabled }) }); const
+result = await response.json(); if (result.success) { await loadWhitelist(); }
+else { alert(result.message); } } catch (error) { alert('Không thể cập nhật
+whitelist'); } }; window.deleteWhitelist = async id => { if (!confirm('Xóa rule
+whitelist này?')) return; try { const response = await
+fetch(`${API_URL}/api/admin/whitelist/${id}`, { method: 'DELETE', headers: {
+'Authorization': `Bearer ${token}`, 'X-Site-ID': Auth.getActiveSite() } });
+const result = await response.json(); if (result.success) { await
+loadWhitelist(); } else { alert(result.message); } } catch (error) {
+alert('Không thể xóa whitelist'); } };<!doctype html>
 <html lang="vi">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" href="favicon.ico">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="favicon.ico" />
     <title>Hệ Thống Quản Trị 79Group</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
     <style>
-        .dropdown:hover .dropdown-menu { display: block; }
-        /* Đảm bảo input luôn hiển thị chữ rõ ràng */
-        input::placeholder { color: #9ca3af; }
+      .dropdown:hover .dropdown-menu {
+        display: block;
+      }
+      /* Đảm bảo input luôn hiển thị chữ rõ ràng */
+      input::placeholder {
+        color: #9ca3af;
+      }
     </style>
-    <script src="js/auth.js"></script> 
-</head>
-<body class="bg-gray-100 min-h-screen font-sans text-gray-800">
+    <script src="js/auth.js"></script>
+  </head>
+  <body class="bg-gray-100 min-h-screen font-sans text-gray-800">
     <nav class="bg-indigo-700 text-white shadow-lg sticky top-0 z-50">
-        <div class="max-w-7xl mx-auto px-4">
-            <div class="flex justify-between h-16">
-                <div class="flex items-center space-x-8">
-                <div class="flex items-center bg-indigo-800 rounded-lg px-2 py-1.5 border border-indigo-500">
-                    <i class="fa-solid fa-layer-group text-yellow-400 mr-2 text-xl"></i>
-                    <select id="siteSelector" class="bg-transparent text-white text-xs font-bold focus:outline-none cursor-pointer">
-                        <option value="79king" class="text-gray-800">79KING</option>
-                        <option value="99ok" class="text-gray-800">99OK</option>
-                        <option value="okking" class="text-gray-800">OKKING</option>
-                        <option value="kl99" class="text-gray-800">KL99</option>
-                    </select>
-                </div>
-                    <div class="hidden md:flex space-x-1">
-                        <a href="/" class="px-3 py-2 rounded-md hover:bg-indigo-600 transition">Tổng quan</a>
-                        <a href="/quan-ly-ma" class="px-3 py-2 rounded-md hover:bg-indigo-600 transition">Quản Lý Mã</a>
-                        <a href="/lich-su" class="px-3 py-2 rounded-md hover:bg-indigo-600 transition">Lịch Sử Nhập</a>
-                        <a href="/quan-ly-tai-khoan" class="px-3 py-2 rounded-md bg-indigo-800 transition">Quản Lý Tài Khoản</a>
-                        <a href="/quan-ly-link" class="px-3 py-2 rounded-md hover:bg-indigo-600 transition">Link Tổng Hợp</a>
-                        <a href="/quan-ly-mail" class="px-3 py-2 rounded-md hover:bg-indigo-600 transition">Hộp Thư</a>
-                    </div>
-                </div>
-                <div class="flex items-center gap-4 text-sm">
-                    <span>Xin chào, <b id="adminNameDisplay" class="text-white">Admin</b></span>
-                    <button onclick="Auth.logout()"class="text-indigo-200 hover:text-white transition">
-                        <i class="fa-solid fa-right-from-bracket"></i> Đăng xuất
-                    </button>
-                </div>
+      <div class="max-w-7xl mx-auto px-4">
+        <div class="flex justify-between h-16">
+          <div class="flex items-center space-x-8">
+            <div
+              class="flex items-center bg-indigo-800 rounded-lg px-2 py-1.5 border border-indigo-500"
+            >
+              <i
+                class="fa-solid fa-layer-group text-yellow-400 mr-2 text-xl"
+              ></i>
+              <select
+                id="siteSelector"
+                class="bg-transparent text-white text-xs font-bold focus:outline-none cursor-pointer"
+              >
+                <option value="79king" class="text-gray-800">79KING</option>
+                <option value="99ok" class="text-gray-800">99OK</option>
+                <option value="okking" class="text-gray-800">OKKING</option>
+                <option value="kl99" class="text-gray-800">KL99</option>
+              </select>
             </div>
+            <div class="hidden md:flex space-x-1">
+              <a
+                href="/"
+                class="px-3 py-2 rounded-md hover:bg-indigo-600 transition"
+                >Tổng quan</a
+              >
+              <a
+                href="/quan-ly-ma"
+                class="px-3 py-2 rounded-md hover:bg-indigo-600 transition"
+                >Quản Lý Mã</a
+              >
+              <a
+                href="/lich-su"
+                class="px-3 py-2 rounded-md hover:bg-indigo-600 transition"
+                >Lịch Sử Nhập</a
+              >
+              <a
+                href="/quan-ly-tai-khoan"
+                class="px-3 py-2 rounded-md bg-indigo-800 transition"
+                >Quản Lý Tài Khoản</a
+              >
+              <a
+                href="/quan-ly-link"
+                class="px-3 py-2 rounded-md hover:bg-indigo-600 transition"
+                >Link Tổng Hợp</a
+              >
+              <a
+                href="/quan-ly-mail"
+                class="px-3 py-2 rounded-md hover:bg-indigo-600 transition"
+                >Hộp Thư</a
+              >
+            </div>
+          </div>
+          <div class="flex items-center gap-4 text-sm">
+            <span
+              >Xin chào,
+              <b id="adminNameDisplay" class="text-white">Admin</b></span
+            >
+            <button
+              onclick="Auth.logout()"
+              class="text-indigo-200 hover:text-white transition"
+            >
+              <i class="fa-solid fa-right-from-bracket"></i> Đăng xuất
+            </button>
+          </div>
         </div>
+      </div>
     </nav>
 
     <main class="max-w-7xl mx-auto px-4 py-8">
-        <div class="flex items-center gap-2 mb-8">
-            <i class="fa-solid fa-users-gear text-indigo-600 text-2xl"></i>
-            <h1 class="text-2xl font-bold text-gray-800">Thiết Lập Tài Khoản</h1>
+      <div class="flex items-center gap-2 mb-8">
+        <i class="fa-solid fa-users-gear text-indigo-600 text-2xl"></i>
+        <h1 class="text-2xl font-bold text-gray-800">Thiết Lập Tài Khoản</h1>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div class="lg:col-span-1">
+          <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+            <h2
+              class="font-bold mb-4 text-gray-700 uppercase text-sm tracking-wider border-b pb-2"
+            >
+              Đổi Mật Khẩu Cá Nhân
+            </h2>
+            <div class="space-y-4">
+              <div>
+                <label class="block text-xs font-bold text-gray-600 mb-1"
+                  >Mật khẩu hiện tại</label
+                >
+                <input
+                  type="password"
+                  id="oldPassword"
+                  class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none"
+                />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-600 mb-1"
+                  >Mật khẩu mới</label
+                >
+                <input
+                  type="password"
+                  id="newPassword"
+                  class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none"
+                />
+              </div>
+              <button
+                id="btnChangeMyPassword"
+                class="w-full bg-slate-800 text-white py-2 rounded-lg font-bold hover:bg-slate-900 transition"
+              >
+                CẬP NHẬT MẬT KHẨU
+              </button>
+            </div>
+          </div>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <div class="lg:col-span-1">
-                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
-                    <h2 class="font-bold mb-4 text-gray-700 uppercase text-sm tracking-wider border-b pb-2">Đổi Mật Khẩu Cá Nhân</h2>
-                    <div class="space-y-4">
-                        <div>
-                            <label class="block text-xs font-bold text-gray-600 mb-1">Mật khẩu hiện tại</label>
-                            <input type="password" id="oldPassword" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-gray-600 mb-1">Mật khẩu mới</label>
-                            <input type="password" id="newPassword" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
-                        </div>
-                        <button id="btnChangeMyPassword" class="w-full bg-slate-800 text-white py-2 rounded-lg font-bold hover:bg-slate-900 transition">
-                            CẬP NHẬT MẬT KHẨU
-                        </button>
-                    </div>
-                </div>
+        <div class="lg:col-span-2" id="superAdminSection" style="display: none">
+          <div
+            class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden mb-8"
+          >
+            <div
+              class="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50"
+            >
+              <h3
+                class="font-bold text-gray-800 uppercase text-sm tracking-wider"
+              >
+                Danh Sách Quản Trị Viên
+              </h3>
+              <button
+                onclick="openAddUserModal()"
+                class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-indigo-700 transition flex items-center gap-2"
+              >
+                <i class="fa-solid fa-user-plus"></i> THÊM TÀI KHOẢN PHỤ
+              </button>
             </div>
-
-            <div class="lg:col-span-2" id="superAdminSection" style="display: none;">
-                <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden mb-8">
-                    <div class="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50">
-                        <h3 class="font-bold text-gray-800 uppercase text-sm tracking-wider">Danh Sách Quản Trị Viên</h3>
-                        <button onclick="openAddUserModal()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-indigo-700 transition flex items-center gap-2">
-                            <i class="fa-solid fa-user-plus"></i> THÊM TÀI KHOẢN PHỤ
-                        </button>
-                    </div>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left">
-                            <thead class="bg-white text-xs uppercase text-gray-500 border-b">
-                                <tr>
-                                    <th class="px-6 py-4 font-bold">Tên đăng nhập</th>
-                                    <th class="px-6 py-4 font-bold text-center">Chức vụ</th>
-                                    <th class="px-6 py-4 font-bold text-center">Ngày tạo</th>
-                                    <th class="px-6 py-4 font-bold text-right">Thao tác</th>
-                                </tr>
-                            </thead>
-                            <tbody id="adminTableBody" class="text-sm divide-y divide-gray-50">
-                                </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-            <div class="lg:col-span-3 mt-8" id="adminLogsSection" style="display: none;">
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-        <div class="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50">
-            <h3 class="font-bold text-gray-800 uppercase text-sm tracking-wider flex items-center gap-2">
-                <i class="fa-solid fa-clock-rotate-left text-indigo-600"></i> Nhật Ký Thao Tác Của Admin (Audit Log)
-            </h3>
-            <button onclick="loadAdminLogs()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
-                <i class="fa-solid fa-rotate"></i> Làm Mới Log
-            </button>
-        </div>
-        <div class="overflow-x-auto">
-            <table class="w-full text-left">
-                <thead class="bg-white text-xs uppercase text-gray-500 border-b">
-                    <tr>
-                        <th class="px-6 py-4 font-bold">Quản trị viên</th>
-                        <th class="px-6 py-4 font-bold">Hành động</th>
-                        <th class="px-6 py-4 font-bold">Chi tiết</th>
-                        <th class="px-6 py-4 font-bold">Địa chỉ IP</th>
-                        <th class="px-6 py-4 font-bold text-right">Thời gian</th>
-                    </tr>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left">
+                <thead
+                  class="bg-white text-xs uppercase text-gray-500 border-b"
+                >
+                  <tr>
+                    <th class="px-6 py-4 font-bold">Tên đăng nhập</th>
+                    <th class="px-6 py-4 font-bold text-center">Chức vụ</th>
+                    <th class="px-6 py-4 font-bold text-center">Ngày tạo</th>
+                    <th class="px-6 py-4 font-bold text-right">Thao tác</th>
+                  </tr>
                 </thead>
-                <tbody id="adminLogsTableBody" class="text-sm divide-y divide-gray-50 text-gray-700">
-                    <tr><td colspan="5" class="text-center py-6 text-gray-400 italic">Đang tải nhật ký...</td></tr>
+                <tbody
+                  id="adminTableBody"
+                  class="text-sm divide-y divide-gray-50"
+                ></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div
+          class="lg:col-span-3 mt-8"
+          id="adminLogsSection"
+          style="display: none"
+        >
+          <div
+            class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden"
+          >
+            <div
+              class="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50"
+            >
+              <h3
+                class="font-bold text-gray-800 uppercase text-sm tracking-wider flex items-center gap-2"
+              >
+                <i class="fa-solid fa-clock-rotate-left text-indigo-600"></i>
+                Nhật Ký Thao Tác Của Admin (Audit Log)
+              </h3>
+              <button
+                onclick="loadAdminLogs()"
+                class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5"
+              >
+                <i class="fa-solid fa-rotate"></i> Làm Mới Log
+              </button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left">
+                <thead
+                  class="bg-white text-xs uppercase text-gray-500 border-b"
+                >
+                  <tr>
+                    <th class="px-6 py-4 font-bold">Quản trị viên</th>
+                    <th class="px-6 py-4 font-bold">Hành động</th>
+                    <th class="px-6 py-4 font-bold">Chi tiết</th>
+                    <th class="px-6 py-4 font-bold">Địa chỉ IP</th>
+                    <th class="px-6 py-4 font-bold text-right">Thời gian</th>
+                  </tr>
+                </thead>
+                <tbody
+                  id="adminLogsTableBody"
+                  class="text-sm divide-y divide-gray-50 text-gray-700"
+                >
+                  <tr>
+                    <td
+                      colspan="5"
+                      class="text-center py-6 text-gray-400 italic"
+                    >
+                      Đang tải nhật ký...
+                    </td>
+                  </tr>
                 </tbody>
-            </table>
+              </table>
+            </div>
+          </div>
         </div>
-    </div>
-</div>
-        </div>
+      </div>
     </main>
 
     <script src="js/quan-ly-tai-khoan.js"></script>
 
-    <footer class="text-center py-8 text-gray-400 text-xs border-t border-gray-200 mt-10">
-        &copy; 2026 99OK CODE System - Manager Harold
+    <footer
+      class="text-center py-8 text-gray-400 text-xs border-t border-gray-200 mt-10"
+    >
+      &copy; 2026 99OK CODE System - Manager Harold
     </footer>
-
-</body>
+  </body>
 </html>
