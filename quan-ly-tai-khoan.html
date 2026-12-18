@@ -1,173 +1,4 @@
-<div class="lg:col-span-3 mt-8" id="whitelistSection" style="display: none">
-  <div
-    class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden"
-  >
-    <div
-      class="p-6 border-b border-gray-100 flex items-center justify-between bg-gray-50"
-    >
-      <h3 class="font-bold text-gray-800 uppercase text-sm tracking-wider">
-        <i class="fa-solid fa-shield-halved text-indigo-600 mr-2"></i>
-        Quản lý Admin Whitelist
-      </h3>
-      <button
-        onclick="loadWhitelist()"
-        class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold"
-      >
-        <i class="fa-solid fa-rotate mr-1"></i> Làm mới
-      </button>
-    </div>
-
-    <form
-      id="whitelistForm"
-      class="p-6 grid grid-cols-1 md:grid-cols-4 gap-4 border-b"
-    >
-      <div>
-        <label class="block text-xs font-bold text-gray-600 mb-1"
-          >HTTP Method</label
-        >
-        <select
-          id="whitelistMethod"
-          class="w-full px-3 py-2 border border-gray-300 rounded-lg"
-        >
-          <option>GET</option>
-          <option>POST</option>
-          <option>PUT</option>
-          <option>DELETE</option>
-        </select>
-      </div>
-
-      <div class="md:col-span-2">
-        <label class="block text-xs font-bold text-gray-600 mb-1"
-          >Route Pattern</label
-        >
-        <input
-          id="whitelistRoute"
-          type="text"
-          placeholder="/api/admin/users/:id"
-          class="w-full px-3 py-2 border border-gray-300 rounded-lg"
-        />
-      </div>
-
-      <div class="flex items-end">
-        <button
-          type="submit"
-          class="w-full bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-bold"
-        >
-          THÊM WHITELIST
-        </button>
-      </div>
-
-      <div class="md:col-span-4">
-        <label class="block text-xs font-bold text-gray-600 mb-1">Mô tả</label>
-        <input
-          id="whitelistDescription"
-          type="text"
-          class="w-full px-3 py-2 border border-gray-300 rounded-lg"
-          placeholder="Mô tả quyền hoặc lệnh admin"
-        />
-      </div>
-    </form>
-
-    <div class="overflow-x-auto">
-      <table class="w-full text-left">
-        <thead class="text-xs uppercase text-gray-500 border-b">
-          <tr>
-            <th class="px-6 py-4">Method</th>
-            <th class="px-6 py-4">Route</th>
-            <th class="px-6 py-4">Mô tả</th>
-            <th class="px-6 py-4 text-center">Trạng thái</th>
-            <th class="px-6 py-4 text-right">Thao tác</th>
-          </tr>
-        </thead>
-        <tbody
-          id="whitelistTableBody"
-          class="text-sm divide-y divide-gray-50"
-        ></tbody>
-      </table>
-    </div>
-  </div>
-</div>
-if (currentRole === 'superadmin') { const whitelistSection =
-document.getElementById('whitelistSection'); if (whitelistSection) {
-whitelistSection.style.display = 'block'; loadWhitelist(); } }// ...existing
-code... function escapeHtml(value) { return String(value ?? '') .replaceAll('&',
-'&amp;') .replaceAll('<', '&lt;') .replaceAll('>', '&gt;') .replaceAll('"',
-'&quot;') .replaceAll("'", '&#039;'); } async function loadWhitelist() { const
-tbody = document.getElementById('whitelistTableBody'); try { const response =
-await fetch(`${API_URL}/api/admin/whitelist`, { headers: { 'Authorization':
-`Bearer ${token}`, 'X-Site-ID': Auth.getActiveSite() } }); const result = await
-response.json(); if (!result.success) { alert(result.message || 'Không thể tải
-whitelist'); return; } const rules = result.data || []; if (!rules.length) {
-tbody.innerHTML = `
-<tr>
-  <td colspan="5" class="px-6 py-6 text-center text-gray-400 italic">
-    Chưa có rule whitelist
-  </td>
-</tr>
-`; return; } tbody.innerHTML = rules.map(rule => `
-<tr class="hover:bg-gray-50">
-  <td class="px-6 py-4">
-    <span
-      class="px-2 py-1 rounded bg-indigo-100 text-indigo-700 text-xs font-bold"
-    >
-      ${escapeHtml(rule.method)}
-    </span>
-  </td>
-  <td class="px-6 py-4 font-mono text-xs text-slate-700">
-    ${escapeHtml(rule.route_pattern)}
-  </td>
-  <td class="px-6 py-4 text-gray-600">${escapeHtml(rule.description || '')}</td>
-  <td class="px-6 py-4 text-center">
-    <button
-      onclick="toggleWhitelist(${rule.id}, ${rule.enabled ? 0 : 1})"
-      class="px-3 py-1 rounded text-xs font-bold ${rule.enabled ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}"
-    >
-      ${rule.enabled ? 'ĐANG BẬT' : 'ĐANG TẮT'}
-    </button>
-  </td>
-  <td class="px-6 py-4 text-right">
-    <button
-      onclick="deleteWhitelist(${rule.id})"
-      class="text-red-500 hover:text-red-700"
-    >
-      <i class="fa-solid fa-trash-can"></i>
-    </button>
-  </td>
-</tr>
-`).join(''); window.loadWhitelist = loadWhitelist; } catch (error) {
-tbody.innerHTML = `
-<tr>
-  <td colspan="5" class="px-6 py-6 text-center text-red-400">
-    Không thể kết nối máy chủ
-  </td>
-</tr>
-`; } } const whitelistForm = document.getElementById('whitelistForm'); if
-(whitelistForm) { whitelistForm.addEventListener('submit', async event => {
-event.preventDefault(); const payload = { method:
-document.getElementById('whitelistMethod').value, routePattern:
-document.getElementById('whitelistRoute').value.trim(), description:
-document.getElementById('whitelistDescription').value.trim() }; if
-(!/^\/api\/admin\/[A-Za-z0-9_/:?-]+$/.test(payload.routePattern)) { alert('Route
-không hợp lệ. Ví dụ: /api/admin/users/:id'); return; } try { const response =
-await fetch(`${API_URL}/api/admin/whitelist`, { method: 'POST', headers: {
-'Content-Type': 'application/json', 'Authorization': `Bearer ${token}`,
-'X-Site-ID': Auth.getActiveSite() }, body: JSON.stringify(payload) }); const
-result = await response.json(); if (!result.success) { alert(result.message ||
-'Không thể thêm whitelist'); return; } whitelistForm.reset(); await
-loadWhitelist(); } catch (error) { alert('Không thể kết nối máy chủ'); } }); }
-window.toggleWhitelist = async (id, enabled) => { try { const response = await
-fetch(`${API_URL}/api/admin/whitelist/${id}`, { method: 'PATCH', headers: {
-'Content-Type': 'application/json', 'Authorization': `Bearer ${token}`,
-'X-Site-ID': Auth.getActiveSite() }, body: JSON.stringify({ enabled }) }); const
-result = await response.json(); if (result.success) { await loadWhitelist(); }
-else { alert(result.message); } } catch (error) { alert('Không thể cập nhật
-whitelist'); } }; window.deleteWhitelist = async id => { if (!confirm('Xóa rule
-whitelist này?')) return; try { const response = await
-fetch(`${API_URL}/api/admin/whitelist/${id}`, { method: 'DELETE', headers: {
-'Authorization': `Bearer ${token}`, 'X-Site-ID': Auth.getActiveSite() } });
-const result = await response.json(); if (result.success) { await
-loadWhitelist(); } else { alert(result.message); } } catch (error) {
-alert('Không thể xóa whitelist'); } };<!doctype html>
+<!doctype html>
 <html lang="vi">
   <head>
     <meta charset="UTF-8" />
@@ -338,6 +169,103 @@ alert('Không thể xóa whitelist'); } };<!doctype html>
                 </thead>
                 <tbody
                   id="adminTableBody"
+                  class="text-sm divide-y divide-gray-50"
+                ></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div
+          class="lg:col-span-3 mt-8"
+          id="whitelistSection"
+          style="display: none"
+        >
+          <div
+            class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden"
+          >
+            <div
+              class="p-6 border-b border-gray-100 flex items-center justify-between bg-gray-50"
+            >
+              <h3
+                class="font-bold text-gray-800 uppercase text-sm tracking-wider"
+              >
+                <i class="fa-solid fa-shield-halved text-indigo-600 mr-2"></i>
+                Quản lý Admin Whitelist
+              </h3>
+              <button
+                onclick="loadWhitelist()"
+                class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold"
+              >
+                <i class="fa-solid fa-rotate mr-1"></i> Làm mới
+              </button>
+            </div>
+
+            <form
+              id="whitelistForm"
+              class="p-6 grid grid-cols-1 md:grid-cols-4 gap-4 border-b"
+            >
+              <div>
+                <label class="block text-xs font-bold text-gray-600 mb-1"
+                  >HTTP Method</label
+                >
+                <select
+                  id="whitelistMethod"
+                  class="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                >
+                  <option>GET</option>
+                  <option>POST</option>
+                  <option>PUT</option>
+                  <option>DELETE</option>
+                </select>
+              </div>
+
+              <div class="md:col-span-2">
+                <label class="block text-xs font-bold text-gray-600 mb-1"
+                  >Route Pattern</label
+                >
+                <input
+                  id="whitelistRoute"
+                  type="text"
+                  placeholder="/api/admin/users/:id"
+                  class="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                />
+              </div>
+
+              <div class="flex items-end">
+                <button
+                  type="submit"
+                  class="w-full bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-bold"
+                >
+                  THÊM WHITELIST
+                </button>
+              </div>
+
+              <div class="md:col-span-4">
+                <label class="block text-xs font-bold text-gray-600 mb-1"
+                  >Mô tả</label
+                >
+                <input
+                  id="whitelistDescription"
+                  type="text"
+                  class="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  placeholder="Mô tả quyền hoặc lệnh admin"
+                />
+              </div>
+            </form>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left">
+                <thead class="text-xs uppercase text-gray-500 border-b">
+                  <tr>
+                    <th class="px-6 py-4">Method</th>
+                    <th class="px-6 py-4">Route</th>
+                    <th class="px-6 py-4">Mô tả</th>
+                    <th class="px-6 py-4 text-center">Trạng thái</th>
+                    <th class="px-6 py-4 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody
+                  id="whitelistTableBody"
                   class="text-sm divide-y divide-gray-50"
                 ></tbody>
               </table>
