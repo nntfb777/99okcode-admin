@@ -105,6 +105,41 @@ async function loadAdminList() {
   }
 }
 
+function renderAdminTable(users) {
+  const tbody = document.getElementById("adminTableBody");
+  if (!tbody) return;
+
+  tbody.innerHTML = users
+    .map(
+      (user) => `
+            <tr class="border-b hover:bg-gray-50 transition">
+                <td class="px-6 py-4 font-bold text-slate-700">${user.username}</td>
+                <td class="px-6 py-4 text-center">
+                    <span class="px-2 py-1 rounded text-[10px] font-bold uppercase ${user.role === "superadmin" ? "bg-yellow-100 text-yellow-700" : "bg-blue-100 text-blue-700"}">
+                        ${user.role}
+                    </span>
+                </td>
+                <td class="px-6 py-4 text-center text-gray-400 text-xs">${user.created_at}</td>
+                <td class="px-6 py-4 text-right space-x-2">
+                    <button onclick="resetAdminPassword('${user.username}')" class="text-indigo-500 hover:text-indigo-700 text-xs font-bold mr-2">
+                        RESET PASS
+                    </button>
+                    ${
+                      user.username !== currentAdmin
+                        ? `
+                        <button onclick="deleteAdmin('${user.username}')" class="text-red-400 hover:text-red-600">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    `
+                        : '<span class="text-gray-300 italic text-[10px]">Đang dùng</span>'
+                    }
+                </td>
+            </tr>
+        `,
+    )
+    .join("");
+}
+
 window.openAddUserModal = async () => {
   const username = prompt("Nhập tên đăng nhập Admin mới:");
   if (!username) return;
