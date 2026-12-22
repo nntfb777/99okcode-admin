@@ -84,7 +84,22 @@ document.addEventListener("DOMContentLoaded", function () {
 });
 
 // --- CHỨC NĂNG 2: TẢI DANH SÁCH ADMIN (Dành cho Super Admin) ---
+
 async function loadAdminList() {
+  const tbody = document.getElementById("adminTableBody");
+  const token = localStorage.getItem("admin_token");
+
+  if (!tbody) {
+    console.error("Không tìm thấy #adminTableBody");
+    return;
+  }
+
+  if (!token) {
+    tbody.innerHTML =
+      '<tr><td colspan="4" class="text-center py-6 text-red-500">Không tìm thấy phiên đăng nhập</td></tr>';
+    return;
+  }
+
   try {
     const response = await fetch(`${API_URL}/api/admin/accounts`, {
       headers: {
@@ -95,13 +110,14 @@ async function loadAdminList() {
 
     const result = await response.json();
 
-    if (result.success) {
-      renderAdminTable(result.data);
-    } else {
-      alert(result.message || "Không thể tải danh sách tài khoản");
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || `Lỗi HTTP ${response.status}`);
     }
+
+    renderAdminTable(result.data || []);
   } catch (error) {
     console.error("Lỗi tải danh sách Admin:", error);
+    tbody.innerHTML = `<tr><td colspan="4" class="text-center py-6 text-red-500">${escapeHtml(error.message)}</td></tr>`;
   }
 }
 
@@ -109,35 +125,61 @@ function renderAdminTable(users) {
   const tbody = document.getElementById("adminTableBody");
   if (!tbody) return;
 
+  if (!Array.isArray(users) || users.length === 0) {
+    tbody.innerHTML =
+      '<tr><td colspan="4" class="text-center py-6 text-gray-400">Chưa có tài khoản quản trị viên</td></tr>';
+    return;
+  }
+
+  const currentAdmin = localStorage.getItem("admin_name");
+
   tbody.innerHTML = users
-    .map(
-      (user) => `
-            <tr class="border-b hover:bg-gray-50 transition">
-                <td class="px-6 py-4 font-bold text-slate-700">${user.username}</td>
-                <td class="px-6 py-4 text-center">
-                    <span class="px-2 py-1 rounded text-[10px] font-bold uppercase ${user.role === "superadmin" ? "bg-yellow-100 text-yellow-700" : "bg-blue-100 text-blue-700"}">
-                        ${user.role}
-                    </span>
-                </td>
-                <td class="px-6 py-4 text-center text-gray-400 text-xs">${user.created_at}</td>
-                <td class="px-6 py-4 text-right space-x-2">
-                    <button onclick="resetAdminPassword('${user.username}')" class="text-indigo-500 hover:text-indigo-700 text-xs font-bold mr-2">
-                        RESET PASS
-                    </button>
-                    ${
-                      user.username !== currentAdmin
-                        ? `
-                        <button onclick="deleteAdmin('${user.username}')" class="text-red-400 hover:text-red-600">
-                            <i class="fa-solid fa-trash-can"></i>
-                        </button>
-                    `
-                        : '<span class="text-gray-300 italic text-[10px]">Đang dùng</span>'
-                    }
-                </td>
-            </tr>
-        `,
-    )
+    .map((user) => {
+      const username = String(user.username || "");
+      const isCurrentAdmin = username === currentAdmin;
+
+      return `
+        <tr class="border-b hover:bg-gray-50 transition">
+          <td class="px-6 py-4 font-bold text-slate-700">${escapeHtml(username)}</td>
+          <td class="px-6 py-4 text-center">
+            <span class="px-2 py-1 rounded text-[10px] font-bold uppercase ${
+              user.role === "superadmin"
+                ? "bg-yellow-100 text-yellow-700"
+                : "bg-blue-100 text-blue-700"
+            }">${escapeHtml(user.role || "admin")}</span>
+          </td>
+          <td class="px-6 py-4 text-center text-gray-400 text-xs">${escapeHtml(user.created_at || "")}</td>
+          <td class="px-6 py-4 text-right space-x-2">
+            <button type="button" data-action="reset" data-username="${escapeHtml(username)}"
+              class="text-indigo-500 hover:text-indigo-700 text-xs font-bold mr-2">
+              RESET PASS
+            </button>
+            ${
+              isCurrentAdmin
+                ? '<span class="text-gray-300 italic text-[10px]">Đang dùng</span>'
+                : `<button type="button" data-action="delete" data-username="${escapeHtml(username)}"
+                    class="text-red-400 hover:text-red-600">
+                    <i class="fa-solid fa-trash-can"></i>
+                  </button>`
+            }
+          </td>
+        </tr>
+      `;
+    })
     .join("");
+
+  tbody.onclick = (event) => {
+    const button = event.target.closest("button[data-action]");
+    if (!button) return;
+
+    const username = button.dataset.username;
+
+    if (button.dataset.action === "reset") {
+      window.resetAdminPassword(username);
+    } else if (button.dataset.action === "delete") {
+      window.deleteAdmin(username);
+    }
+  };
 }
 
 window.openAddUserModal = async () => {
